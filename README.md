@@ -1,6 +1,6 @@
 # salesforce-dedupe-merge
 
-Dedupe Salesforce accounts and contacts the way they should be deduped: with a blocking step that doesn't compare every pair to every other pair, a fuzzy match score that reflects how humans actually compare strings, and an LLM tiebreaker for the borderline cases that cost RevOps the most cycles. Ships with a dry-run mode that produces a CSV of proposed merges so a human can sign off before anything writes back to SFDC.
+Review potential duplicate Salesforce accounts in a CSV. Fuzzy matching produces a shortlist, and an optional classifier can evaluate borderline pairs. The merge adapter is a simulation.
 
 ## The GTM problem this solves
 
@@ -9,19 +9,20 @@ Duplicate accounts are the silent tax on every Salesforce instance over two year
 ## Quick start
 
 ```bash
-pip install -r requirements.txt
-python -m sfdedupe.cli scan --input data/accounts.csv --threshold 88 --out proposals.csv
+python -m pip install -r requirements.txt
+python -m pip install -e .
+python -m sfdedupe.cli scan --input data/accounts.csv --auto-threshold 88 --out proposals.csv
 # Review proposals.csv, then:
-python -m sfdedupe.cli merge --proposals proposals.csv --apply
+python -m sfdedupe.cli merge --proposals proposals.csv
 ```
 
-Dry-run is the default. `--apply` is what flips it from "give me a CSV" to "actually call the SFDC merge API."
+The sample has 17 accounts. With no classifier key, the scan produced 13 proposals. The dry run would merge 12 pairs. Review overlapping pairs before making any changes. Only the mock client implements `merge_accounts`.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A[Accounts CSV<br/>or SOQL pull] --> B[Normalize names + domains]
+    A[Accounts CSV] --> B[Normalize names + domains]
     B --> C[Block by<br/>name prefix or domain root]
     C --> D[Score pairs<br/>rapidfuzz token_set_ratio]
     D --> E{Score >= threshold?}
@@ -40,7 +41,7 @@ flowchart LR
 
 **LLM tiebreaker only on the band you can't decide.** Anything above `auto_threshold` is queued for merge. Anything between `escalate_threshold` and `auto_threshold` goes to the LLM with both records' full context. This keeps the bill bounded.
 
-**Audit log every merge.** Every merge proposal records both source records' full state, the score, the block key, and (if used) the LLM's reason. So a year from now when somebody asks "why did Acme Inc absorb Acme Holdings," you can answer.
+**Audit log.** Mock execution appends the pair of IDs, score, action and simulated response to `audit.jsonl`.
 
 ## Layout
 
@@ -50,10 +51,10 @@ src/sfdedupe/
   block.py        Block-key generators
   score.py        Pair scoring with rapidfuzz
   llm.py          Tiebreaker prompt
-  sfdc.py         Salesforce API client (with mock for tests)
+  sfdc.py         Mock merge client and connection scaffolding
   cli.py          scan, merge
 data/
-  accounts.csv    150 sample accounts with planted duplicates
+  accounts.csv    17 sample accounts with planted duplicates
 ```
 
 MIT.

@@ -1,6 +1,9 @@
 import re
 import tldextract
 
+# Use the packaged suffix snapshot so a CSV scan stays offline.
+_extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+
 _STOPWORDS = (" inc", " llc", " ltd", " gmbh", " sa", " co", " corp", " corporation", " the ")
 _NON_ALNUM = re.compile(r"[^a-z0-9 ]")
 _WHITESPACE = re.compile(r"\s+")
@@ -18,7 +21,7 @@ def norm_name(name: str) -> str:
 def norm_domain(domain: str) -> str:
     if not domain:
         return ""
-    ext = tldextract.extract(domain.strip().lower())
+    ext = _extract(domain.strip().lower())
     if not ext.domain or not ext.suffix:
         return domain.strip().lower()
     return f"{ext.domain}.{ext.suffix}"
