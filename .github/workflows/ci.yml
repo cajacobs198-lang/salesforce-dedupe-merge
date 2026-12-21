@@ -12,3 +12,7 @@ jobs:
           pip install -e .
       - run: ruff check src tests
       - run: pytest -v --cov=src tests/
+      - name: Run the offline README example
+        run: |
+          python -m sfdedupe.cli scan --input data/accounts.csv --auto-threshold 88 --out proposals.csv
+          python -m sfdedupe.cli merge --proposals proposals.csv
